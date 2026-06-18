@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>벽돌깨기</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101820;
+      --panel: #18232c;
+      --line: #2b3c48;
+      --text: #f2f7fb;
+      --muted: #9eb1bf;
+      --mint: #49d1b8;
+      --amber: #f2bd57;
+      --rose: #e96877;
+      --blue: #62a9ff;
+      --brick1: #ff6f61;
+      --brick2: #f7c548;
+      --brick3: #55c3a9;
+      --brick4: #5f9df7;
+      --brick5: #b47cff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(73, 209, 184, 0.18), transparent 28rem),
+        linear-gradient(135deg, #0d141b 0%, var(--bg) 48%, #141b23 100%);
+      color: var(--text);
+      font-family: Arial, "Malgun Gothic", sans-serif;
+    }
+
+    main {
+      width: min(1100px, 100vw);
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 14px;
+      padding: 18px;
+    }
+
+    header,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+    }
+
+    h1 {
+      margin: 0;
+      color: var(--text);
+      font-size: clamp(24px, 4vw, 42px);
+      letter-spacing: 0;
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .stat {
+      min-width: 86px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(24, 35, 44, 0.8);
+      text-align: center;
+    }
+
+    .stat strong {
+      display: block;
+      margin-top: 2px;
+      color: var(--text);
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .game-shell {
+      position: relative;
+      min-height: 0;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: linear-gradient(180deg, rgba(19, 30, 38, 0.95), rgba(9, 14, 18, 0.96));
+      overflow: hidden;
+      box-shadow: 0 22px 70px rgba(0, 0, 0, 0.35);
+    }
+
+    canvas {
+      display: block;
+      width: min(100%, calc((100vh - 155px) * 1.333));
+      max-width: 960px;
+      aspect-ratio: 4 / 3;
+      background: #0b1117;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: rgba(7, 10, 13, 0.55);
+      text-align: center;
+    }
+
+    .overlay[hidden] {
+      display: none;
+    }
+
+    .message {
+      max-width: 430px;
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(18, 27, 34, 0.92);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.38);
+    }
+
+    .message h2 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      letter-spacing: 0;
+    }
+
+    .message p {
+      margin: 0 0 16px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 8px;
+      padding: 11px 16px;
+      background: var(--mint);
+      color: #071411;
+      font: 700 16px/1 Arial, "Malgun Gothic", sans-serif;
+      cursor: pointer;
+    }
+
+    button:hover {
+      filter: brightness(1.08);
+    }
+
+    footer {
+      justify-content: center;
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    kbd {
+      display: inline-block;
+      min-width: 24px;
+      padding: 2px 6px;
+      border: 1px solid var(--line);
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      background: var(--panel);
+      color: var(--text);
+      font-family: inherit;
+    }
+
+    @media (max-width: 680px) {
+      main {
+        padding: 10px;
+        gap: 10px;
+      }
+
+      header {
+        display: grid;
+        justify-items: stretch;
+      }
+
+      .stats {
+        justify-content: stretch;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .stat {
+        min-width: 0;
+        padding: 7px;
+        font-size: 13px;
+      }
+
+      .stat strong {
+        font-size: 18px;
+      }
+
+      canvas {
+        width: 100%;
+      }
+
+      footer {
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>벽돌깨기</h1>
+      <div class="stats" aria-label="게임 상태">
+        <div class="stat">점수<strong id="score">0</strong></div>
+        <div class="stat">목숨<strong id="lives">3</strong></div>
+        <div class="stat">레벨<strong id="level">1</strong></div>
+      </div>
+    </header>
+
+    <section class="game-shell" aria-label="벽돌깨기 게임">
+      <canvas id="game" width="960" height="720"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="message">
+          <h2 id="messageTitle">준비 완료</h2>
+          <p id="messageText">막대를 움직여 공을 튕기고 모든 벽돌을 깨세요.</p>
+          <button id="startButton" type="button">게임 시작</button>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span><kbd>←</kbd> <kbd>→</kbd> 또는 마우스/터치로 이동 · <kbd>Space</kbd> 시작/일시정지 · <kbd>R</kbd> 재시작</span>
+    </footer>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const livesEl = document.getElementById("lives");
+    const levelEl = document.getElementById("level");
+    const overlay = document.getElementById("overlay");
+    const messageTitle = document.getElementById("messageTitle");
+    const messageText = document.getElementById("messageText");
+    const startButton = document.getElementById("startButton");
+
+    const width = canvas.width;
+    const height = canvas.height;
+    const colors = ["#ff6f61", "#f7c548", "#55c3a9", "#5f9df7", "#b47cff"];
+    const keys = new Set();
+
+    let score = 0;
+    let lives = 3;
+    let level = 1;
+    let running = false;
+    let paused = false;
+    let animationId = 0;
+    let bricks = [];
+
+    const paddle = {
+      width: 138,
+      height: 18,
+      x: width / 2 - 69,
+      y: height - 64,
+      speed: 9.2
+    };
+
+    const ball = {
+      x: width / 2,
+      y: height - 92,
+      radius: 10,
+      dx: 5.2,
+      dy: -6.2,
+      speed: 7
+    };
+
+    function updateHud() {
+      scoreEl.textContent = score;
+      livesEl.textContent = lives;
+      levelEl.textContent = level;
+    }
+
+    function buildBricks() {
+      const rows = Math.min(5 + level, 8);
+      const cols = Math.max(6, 11 - Math.floor(level / 2));
+      const gap = 10;
+      const marginX = 54;
+      const top = 78;
+      const brickWidth = (width - marginX * 2 - gap * (cols - 1)) / cols;
+      const brickHeight = Math.min(30 + (level - 1) * 4, 48);
+      bricks = [];
+
+      for (let row = 0; row < rows; row += 1) {
+        for (let col = 0; col < cols; col += 1) {
+          const tough = row < Math.min(level - 1, 3) ? 2 : 1;
+          bricks.push({
+            x: marginX + col * (brickWidth + gap),
+            y: top + row * (brickHeight + gap),
+            width: brickWidth,
+            height: brickHeight,
+            hp: tough,
+            maxHp: tough,
+            color: colors[row % colors.length]
+          });
+        }
+      }
+    }
+
+    function resetBall(servingDown = false) {
+      paddle.x = width / 2 - paddle.width / 2;
+      ball.x = width / 2;
+      ball.y = height - 92;
+      const direction = Math.random() > 0.5 ? 1 : -1;
+      ball.speed = 6.5 + level * 0.45;
+      ball.dx = direction * (4.2 + level * 0.18);
+      ball.dy = servingDown ? Math.abs(ball.speed) : -Math.abs(ball.speed);
+    }
+
+    function accelerateBall(amount = 0.16) {
+      const currentSpeed = Math.hypot(ball.dx, ball.dy);
+      const maxSpeed = 13.5 + level * 0.35;
+      const nextSpeed = Math.min(currentSpeed + amount, maxSpeed);
+      const scale = nextSpeed / currentSpeed;
+      ball.dx *= scale;
+      ball.dy *= scale;
+    }
+
+    function showOverlay(title, text, buttonText = "계속") {
+      messageTitle.textContent = title;
+      messageText.textContent = text;
+      startButton.textContent = buttonText;
+      overlay.hidden = false;
+    }
+
+    function hideOverlay() {
+      overlay.hidden = true;
+    }
+
+    function startGame(fresh = false) {
+      if (fresh) {
+        score = 0;
+        lives = 3;
+        level = 1;
+        buildBricks();
+      }
+
+      resetBall();
+      running = true;
+      paused = false;
+      updateHud();
+      hideOverlay();
+      cancelAnimationFrame(animationId);
+      animationId = requestAnimationFrame(loop);
+    }
+
+    function pauseGame() {
+      if (!running) return;
+      paused = !paused;
+      if (paused) {
+        cancelAnimationFrame(animationId);
+        showOverlay("일시정지", "Space를 누르거나 버튼을 눌러 다시 시작하세요.", "다시 시작");
+      } else {
+        hideOverlay();
+        animationId = requestAnimationFrame(loop);
+      }
+    }
+
+    function drawBackground() {
+      ctx.clearRect(0, 0, width, height);
+      const gradient = ctx.createLinearGradient(0, 0, 0, height);
+      gradient.addColorStop(0, "#101a23");
+      gradient.addColorStop(1, "#070b0f");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.04)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < width; x += 48) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+    }
+
+    function roundedRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawBricks() {
+      bricks.forEach((brick) => {
+        if (brick.hp <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = brick.hp === brick.maxHp ? 1 : 0.62;
+        roundedRect(brick.x, brick.y, brick.width, brick.height, 6);
+        ctx.fillStyle = brick.color;
+        ctx.fill();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+        ctx.fillRect(brick.x + 7, brick.y + 5, brick.width - 14, 4);
+        ctx.restore();
+      });
+    }
+
+    function drawPaddle() {
+      roundedRect(paddle.x, paddle.y, paddle.width, paddle.height, 9);
+      ctx.fillStyle = "#f2f7fb";
+      ctx.fill();
+      ctx.fillStyle = "#49d1b8";
+      ctx.fillRect(paddle.x + 18, paddle.y + 5, paddle.width - 36, 4);
+    }
+
+    function drawBall() {
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#f2bd57";
+      ctx.shadowColor = "rgba(242, 189, 87, 0.75)";
+      ctx.shadowBlur = 18;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    function draw() {
+      drawBackground();
+      drawBricks();
+      drawPaddle();
+      drawBall();
+    }
+
+    function movePaddle() {
+      if (keys.has("ArrowLeft") || keys.has("a")) paddle.x -= paddle.speed;
+      if (keys.has("ArrowRight") || keys.has("d")) paddle.x += paddle.speed;
+      paddle.x = Math.max(0, Math.min(width - paddle.width, paddle.x));
+    }
+
+    function collideWithPaddle() {
+      const withinX = ball.x + ball.radius > paddle.x && ball.x - ball.radius < paddle.x + paddle.width;
+      const withinY = ball.y + ball.radius > paddle.y && ball.y - ball.radius < paddle.y + paddle.height;
+
+      if (withinX && withinY && ball.dy > 0) {
+        const hit = (ball.x - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
+        const angle = hit * (Math.PI / 3);
+        const speed = Math.hypot(ball.dx, ball.dy) + 0.04;
+        ball.dx = Math.sin(angle) * speed;
+        ball.dy = -Math.cos(angle) * speed;
+        ball.y = paddle.y - ball.radius - 1;
+      }
+    }
+
+    function collideWithBricks() {
+      for (const brick of bricks) {
+        if (brick.hp <= 0) continue;
+        const hit = ball.x + ball.radius > brick.x &&
+          ball.x - ball.radius < brick.x + brick.width &&
+          ball.y + ball.radius > brick.y &&
+          ball.y - ball.radius < brick.y + brick.height;
+
+        if (!hit) continue;
+
+        brick.hp -= 1;
+        if (brick.hp === 0) score += 10 * level;
+        accelerateBall(brick.hp === 0 ? 0.2 : 0.12);
+
+        const overlapLeft = ball.x + ball.radius - brick.x;
+        const overlapRight = brick.x + brick.width - (ball.x - ball.radius);
+        const overlapTop = ball.y + ball.radius - brick.y;
+        const overlapBottom = brick.y + brick.height - (ball.y - ball.radius);
+        const minOverlap = Math.min(overlapLeft, overlapRight, overlapTop, overlapBottom);
+
+        if (minOverlap === overlapLeft || minOverlap === overlapRight) {
+          ball.dx *= -1;
+        } else {
+          ball.dy *= -1;
+        }
+        break;
+      }
+    }
+
+    function advanceLevel() {
+      level += 1;
+      buildBricks();
+      resetBall();
+      showOverlay("레벨 클리어", `좋아요. 레벨 ${level}로 이어집니다.`, "다음 레벨");
+      running = false;
+      updateHud();
+    }
+
+    function loseLife() {
+      lives -= 1;
+      updateHud();
+
+      if (lives <= 0) {
+        running = false;
+        showOverlay("게임 오버", `최종 점수는 ${score}점입니다.`, "다시 도전");
+        return;
+      }
+
+      resetBall();
+      running = false;
+      showOverlay("공을 놓쳤어요", `남은 목숨은 ${lives}개입니다.`, "계속");
+    }
+
+    function update() {
+      movePaddle();
+
+      ball.x += ball.dx;
+      ball.y += ball.dy;
+
+      if (ball.x - ball.radius < 0 || ball.x + ball.radius > width) {
+        ball.dx *= -1;
+        ball.x = Math.max(ball.radius, Math.min(width - ball.radius, ball.x));
+      }
+
+      if (ball.y - ball.radius < 0) {
+        ball.dy *= -1;
+        ball.y = ball.radius;
+      }
+
+      collideWithPaddle();
+      collideWithBricks();
+
+      if (ball.y - ball.radius > height) {
+        loseLife();
+      }
+
+      if (bricks.every((brick) => brick.hp <= 0)) {
+        advanceLevel();
+      }
+
+      updateHud();
+    }
+
+    function loop() {
+      if (!running || paused) return;
+      update();
+      draw();
+      animationId = requestAnimationFrame(loop);
+    }
+
+    function canvasPointerX(event) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = event.touches ? event.touches[0].clientX : event.clientX;
+      return ((clientX - rect.left) / rect.width) * width;
+    }
+
+    function moveToPointer(event) {
+      const x = canvasPointerX(event);
+      paddle.x = Math.max(0, Math.min(width - paddle.width, x - paddle.width / 2));
+      if (!running) draw();
+    }
+
+    window.addEventListener("keydown", (event) => {
+      if (["ArrowLeft", "ArrowRight", " ", "Spacebar"].includes(event.key)) {
+        event.preventDefault();
+      }
+      keys.add(event.key);
+
+      if (event.key === " " || event.key === "Spacebar") {
+        if (!running) startGame(score === 0 || lives <= 0);
+        else pauseGame();
+      }
+
+      if (event.key.toLowerCase() === "r") {
+        startGame(true);
+      }
+    });
+
+    window.addEventListener("keyup", (event) => {
+      keys.delete(event.key);
+    });
+
+    canvas.addEventListener("mousemove", moveToPointer);
+    canvas.addEventListener("touchstart", (event) => {
+      event.preventDefault();
+      moveToPointer(event);
+    }, { passive: false });
+    canvas.addEventListener("touchmove", (event) => {
+      event.preventDefault();
+      moveToPointer(event);
+    }, { passive: false });
+
+    startButton.addEventListener("click", () => {
+      if (lives <= 0 || score === 0 && level === 1 && bricks.length === 0) {
+        startGame(true);
+        return;
+      }
+      if (!running) {
+        running = true;
+        paused = false;
+        hideOverlay();
+        animationId = requestAnimationFrame(loop);
+        return;
+      }
+      pauseGame();
+    });
+
+    buildBricks();
+    updateHud();
+    draw();
+  </script>
+</body>
+</html>
